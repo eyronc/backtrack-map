@@ -176,7 +176,7 @@ pre{margin:0;background:var(--code);border-radius:10px;padding:14px 16px;overflo
 
 .spk{display:flex;flex-direction:column;gap:4px}
 .spk .ch{font-family:var(--f-display);font-weight:800;text-transform:uppercase;letter-spacing:.1em;font-size:.78rem;color:var(--muted);margin-top:12px}
-.spk .r{display:grid;grid-template-columns:72px 110px 1fr;gap:10px;align-items:center;font-size:.92rem;padding:5px 8px;border-radius:8px;border-left:5px solid var(--c)}
+.spk .r{display:grid;grid-template-columns:72px 170px 1fr;gap:10px;align-items:center;font-size:.92rem;padding:5px 8px;border-radius:8px;border-left:5px solid var(--c)}
 .spk .r .sl{font-family:var(--f-mono);font-size:.82rem;font-variant-numeric:tabular-nums}
 .spk .r .nm{font-weight:700;color:var(--c)}
 .spk .r.dim{opacity:.22}
@@ -463,14 +463,15 @@ const SP=[
  [125,125,'Cabansag','Translational research'],
  [126,126,'Paquibot','Thank you']
 ];
+const NAME={Paquibot:'Argee Paquibot',Cumahig:'Aaron Cumahig',Geromo:'John Elton Geromo',Cabansag:'Jaycee Cabansag'};
 let who=null;
 function drawSpk(){
   const tot={}; SP.forEach(r=>{if(r.length>1)tot[r[2]]=(tot[r[2]]||0)+r[1]-r[0]+1;});
   const wb=document.getElementById('who');
-  wb.innerHTML=Object.keys(P).map(n=>`<button class="who-btn" style="--c:${P[n]}" aria-pressed="${who===n}">${n} · ${tot[n]} slides</button>`).join('');
+  wb.innerHTML=Object.keys(P).map(n=>`<button class="who-btn" style="--c:${P[n]}" aria-pressed="${who===n}">${NAME[n]} · ${tot[n]} slides</button>`).join('');
   wb.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{const n=Object.keys(P)[i];who=who===n?null:n;drawSpk();});
   document.getElementById('spk').innerHTML=SP.map(r=>r.length===1?`<div class="ch">${r[0]}</div>`:
-    `<div class="r ${who&&who!==r[2]?'dim':''}" style="--c:${P[r[2]]}"><span class="sl">${r[0]===r[1]?r[0]:r[0]+'–'+r[1]}</span><span class="nm">${r[2]}</span><span class="tp">${r[3]}</span></div>`).join('');
+    `<div class="r ${who&&who!==r[2]?'dim':''}" style="--c:${P[r[2]]}"><span class="sl">${r[0]===r[1]?r[0]:r[0]+'–'+r[1]}</span><span class="nm">${NAME[r[2]]}</span><span class="tp">${r[3]}</span></div>`).join('');
 }
 drawSpk();
 
