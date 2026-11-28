@@ -151,6 +151,29 @@ pre{margin:0;background:var(--code);border-radius:10px;padding:14px 16px;overflo
 .sw-btn[aria-pressed="true"]{border-color:var(--ink)}
 @media (max-width:760px){.live{grid-template-columns:1fr}}
 
+/* study notes */
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.note{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.note h3{font-size:1.15rem}
+.note ul{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:6px}
+.note li{font-size:.95rem}
+.note .ask{font-size:.9rem;border-top:1px dashed var(--rule);padding-top:10px}
+.note .ask b{font-family:var(--f-display)}
+.note.wide{grid-column:1/-1}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:.93rem;align-items:baseline}
+.kv dt{font-weight:700}
+.kv dd{margin:0}
+.kv code{font-size:.8rem;color:var(--muted)}
+.nums{display:flex;flex-wrap:wrap;gap:10px 26px}
+.nums div{display:flex;flex-direction:column}
+.nums b{font-family:var(--f-display);font-weight:900;font-size:2rem;line-height:1;font-variant-numeric:tabular-nums}
+.nums span{font-size:.82rem;color:var(--muted)}
+.warn{border:2px solid var(--bad);background:var(--card);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.warn h3{color:var(--bad)}
+.warn ol{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:10px}
+.warn li{font-size:.95rem}
+.warn .fix{display:block;color:var(--muted);font-size:.88rem;margin-top:2px}
+
 /* flashcards */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .fc{border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:14px;padding:16px;min-height:150px;text-align:left;display:flex;flex-direction:column;gap:8px}
@@ -173,15 +196,156 @@ footer{font-size:.85rem}
   <p class="lede">You paste a GitHub link. The backend downloads the repo, reads it like a compiler, digs through git history, and saves everything to Supabase. Then the React website shows it.</p>
   <p class="muted">Tap things. Very little reading.</p>
   <nav class="jump" aria-label="Sections">
-    <a href="#map">1 · The pipeline</a>
-    <a href="#algos">2 · Algorithms</a>
-    <a href="#live">3 · Change it live</a>
-    <a href="#quiz">4 · Flashcards</a>
+    <a href="#notes">1 · Study notes</a>
+    <a href="#map">2 · The pipeline</a>
+    <a href="#algos">3 · Algorithms</a>
+    <a href="#live">4 · Change it live</a>
+    <a href="#quiz">5 · Flashcards</a>
   </nav>
 </header>
 
+<section class="section" id="notes">
+  <div class="eyebrow">Part 1 · From the defense slides, Chapters I–IV</div>
+  <h2>The study on one screen</h2>
+
+  <div class="notes">
+    <article class="note wide">
+      <h3>General objective</h3>
+      <p>Analyze, design, and develop an AI-Powered Code Tracing and Repository Intelligence system for GitHub users in UCLM.</p>
+      <p class="muted"><b>The problem in one line:</b> no tool puts repository intelligence, dependency tracing and git history in one place, so developers keep switching between tools (Copilot writes code, GitLens shows history, but each shows only one piece).</p>
+    </article>
+
+    <article class="note wide">
+      <h3>Specific objectives → where they live in the code</h3>
+      <dl class="kv">
+        <dt>1</dt><dd>Status of current tools (process, problems). <code>Answered by the survey, Table 29</code></dd>
+        <dt>2.1</dt><dd>Code editor + Git connection. <code>pages/IdeWorkspace.jsx · /push-changes repo.routes.js:857 · backend/src/executor/</code></dd>
+        <dt>2.2</dt><dd>AI contextualization & recommendation. <code>ai.service.js:157 · /contextualize repo.routes.js:287</code></dd>
+        <dt>2.3</dt><dd>Line-level commit origin + plain-language description. <code>history.service.js:218 (git log -S) · :337 (blame) · ai.service.js:453 · screenshot OCR ai.service.js:102</code></dd>
+        <dt>2.4</dt><dd>Repository & contribution history mapping. <code>history.service.js:166, :192 · pages/GitTimeline.jsx</code></dd>
+        <dt>2.5</dt><dd>Dependency analysis. <code>dependency.parser.js:19 · dependencyVersions.service.js · pages/Dependencies.jsx</code></dd>
+        <dt>3</dt><dd>Best features. <code>Survey, Table 31</code></dd>
+        <dt>4</dt><dd>Level of acceptability. <code>Survey + acceptance testing, Table 26</code></dd>
+      </dl>
+    </article>
+
+    <article class="note">
+      <h3>Scope (what it does)</h3>
+      <ul>
+        <li>Web app for GitHub users: students, developers, open-source contributors.</li>
+        <li>Paste a GitHub URL → it clones, analyzes, shows a dashboard + Monaco editor.</li>
+        <li>Five aspects: editor, AI contextualization, line-level origin tracing, contribution mapping, dependency analysis.</li>
+        <li>React projects preview in the browser. Vue, Svelte, Angular, Next.js and Nuxt don't, and it says why.</li>
+        <li>Code runs in an isolated Docker sandbox, one run at a time.</li>
+      </ul>
+    </article>
+
+    <article class="note">
+      <h3>Limitations, and the code that proves them</h3>
+      <dl class="kv">
+        <dt>Rate limits</dt><dd>GitHub caps API calls. <code>analysis.service.js:75 warns: 60/hour without a token</code></dd>
+        <dt>Snapshot</dt><dd>New commits show only after re-analyzing.</dd>
+        <dt>Execution</dt><dd>No servers, no GUI. <code>5 min run, 256 MB, no network</code></dd>
+        <dt>Tracing</dt><dd>Text-matched, so rebase/squash can hide history. <code>git log -S, history.service.js:218</code></dd>
+        <dt>AI</dt><dd>LLM can be wrong, so output is checked. <code>diagram.service.js:86</code></dd>
+        <dt>GitHub only</dt><dd>Other hosts are rejected. <code>repo.routes.js:47 → 400</code></dd>
+        <dt>Big repos</dt><dd>Slower. <code>size guardrail repo.routes.js:68, shallow clone</code></dd>
+      </dl>
+    </article>
+
+    <article class="note">
+      <h3>Significance (who benefits)</h3>
+      <ul>
+        <li><b>UCLM students:</b> understand why code changed, fast, in team projects.</li>
+        <li><b>GitHub users:</b> get up to speed on a new codebase without reading commit logs.</li>
+        <li><b>IT/CS faculty:</b> a tool for teaching version control and teamwork.</li>
+        <li><b>UCLM:</b> adds to its AI / software engineering research.</li>
+        <li><b>Professionals:</b> a framework joining graph reasoning + explanations.</li>
+        <li><b>Researchers / future researchers:</b> a base for defect prediction, temporal reasoning, multimodal input.</li>
+      </ul>
+      <p class="ask"><b>Short answer:</b> “It turns hours of manual tracing into minutes, and it teaches students to understand code instead of just generating it.”</p>
+    </article>
+
+    <article class="note">
+      <h3>Method</h3>
+      <ul>
+        <li><b>Design:</b> descriptive-developmental, quantitative.</li>
+        <li><b>Instrument:</b> Google Forms survey, 5-point Likert scale, with sincerity/trap items.</li>
+        <li><b>Stats:</b> frequency & percentage (profile), weighted mean (everything else).</li>
+        <li><b>Strongly Agree</b> = 4.20–5.00 · Agree = 3.40–4.19.</li>
+        <li><b>SDLC:</b> Agile (Meet → Plan → Design → Develop → Test), plus a Lean Validation Board.</li>
+      </ul>
+      <p class="ask"><b>Why Agile?</b> Many connected parts (parsing, history, dependencies, AI) and requirements that kept changing. Sprints let us adjust.</p>
+    </article>
+
+    <article class="note">
+      <h3>Respondents & data cleaning</h3>
+      <div class="nums">
+        <div><b>425</b><span>collected, 3 rounds</span></div>
+        <div><b>83</b><span>removed (19.53%)</span></div>
+        <div><b>342</b><span>valid</span></div>
+      </div>
+      <ul>
+        <li>270 CCS · 45 CpE · 27 SHS ICT. June 20 – Nov 10, 2026.</li>
+        <li>Top reason removed: failed sincerity check (42), then duplicates (16).</li>
+        <li>86.55% had never used an AI repo tool.</li>
+      </ul>
+    </article>
+
+    <article class="note">
+      <h3>Results (grand means)</h3>
+      <div class="nums">
+        <div><b>4.23</b><span>current process is hard</span></div>
+        <div><b>4.38</b><span>mechanisms</span></div>
+        <div><b>4.41</b><span>key features</span></div>
+      </div>
+      <ul>
+        <li>All three are “Strongly Agree”.</li>
+        <li>Highest: use it inside my workflow (4.60), advantage over existing tools (4.60).</li>
+        <li>Control item “no advantage” got 1.40, which shows respondents read carefully.</li>
+      </ul>
+    </article>
+
+    <article class="note">
+      <h3>Testing</h3>
+      <div class="nums">
+        <div><b>150</b><span>unit tests, all pass</span></div>
+        <div><b>50</b><span>integration, all pass</span></div>
+      </div>
+      <ul>
+        <li>Vitest + React Testing Library.</li>
+        <li>Then alpha testing (in-house) and acceptance testing (real users).</li>
+        <li>Live at backtrack-jabe.vercel.app.</li>
+      </ul>
+    </article>
+
+    <article class="note">
+      <h3>Conclusion & recommendations</h3>
+      <ul>
+        <li><b>Conclusion:</b> BackTrack is feasible and relevant. AI output is always checked against real files, commits and ASTs.</li>
+        <li><b>Recommend:</b> onboarding tutorial, GitLab/Bitbucket support, VS Code extension, confidence scores, faster indexing, a semester-long study.</li>
+      </ul>
+    </article>
+  </div>
+
+  <aside class="warn" aria-label="Slides that disagree with the code">
+    <h3>Careful: where the slides and the code disagree</h3>
+    <p>A panelist who opens the code could catch these. Fix the slide, or have the answer ready.</p>
+    <ol>
+      <li><b>“Locally cloned repositories are removed after a completed analysis”</b> (Non-functional Requirements). The code keeps the clone on purpose (comment at <code>repo.routes.js:113</code>), so Code Origin doesn't re-download.
+        <span class="fix">Answer: “We keep it for tracing speed. The admin can clear it in Clone Cache & Disk.”</span></li>
+      <li><b>Recommendation “more AST languages: C, C++, PHP, Rust”.</b> The parser already handles those through Tree-sitter (<code>code.parser.js:282</code>).
+        <span class="fix">Answer: “Basic parsing exists. The recommendation is deeper support, like call graphs.”</span></li>
+      <li><b>Definitions mention a “Knowledge Risk Badge” and a “heuristic bug risk score”; the architecture figure mentions a “multi-agent query engine”.</b> A search of the code found none of these by name.
+        <span class="fix">Check with your team which screen these refer to before the defense, or drop them.</span></li>
+      <li><b>Scope says Python, Java and C run in the sandbox.</b> The code also runs JavaScript and C++. Small, but easy to mention as a bonus.</li>
+      <li><b>Clone update bug.</b> <code>clone.service.js:45</code> calls <code>git.config</code>, which doesn't exist in the installed simple-git, so re-analysis always re-clones. Results are correct, just slower.</li>
+    </ol>
+  </aside>
+</section>
+
 <section class="section" id="map">
-  <div class="eyebrow">Part 1</div>
+  <div class="eyebrow">Part 2</div>
   <h2>What happens when you click Analyze</h2>
   <div class="legend" aria-label="Line colors">
     <span><i style="background:var(--l-get)"></i>Get the code</span>
@@ -195,7 +359,7 @@ footer{font-size:.85rem}
 </section>
 
 <section class="section" id="algos">
-  <div class="eyebrow">Part 2</div>
+  <div class="eyebrow">Part 3</div>
   <h2>The algorithms, as toys</h2>
   <div class="algo">
     <div class="tabs" role="tablist" id="tabs"></div>
@@ -204,7 +368,7 @@ footer{font-size:.85rem}
 </section>
 
 <section class="section" id="live">
-  <div class="eyebrow">Part 3</div>
+  <div class="eyebrow">Part 4</div>
   <h2>“Change the font color.” Where?</h2>
   <p>The panel may ask you to make a small edit live. Colors are Tailwind classes inside <code>className="…"</code> in a page's <code>.jsx</code> file. Save, and Vite reloads the page.</p>
   <div class="live">
@@ -222,7 +386,7 @@ footer{font-size:.85rem}
 </section>
 
 <section class="section" id="quiz">
-  <div class="eyebrow">Part 4</div>
+  <div class="eyebrow">Part 5</div>
   <h2>Panel questions</h2>
   <p>Answer out loud first, then tap to check. <span class="score" id="score">0 / 0 checked</span></p>
   <div class="cards" id="cards"></div>
@@ -561,6 +725,14 @@ drawLive();
 
 /* ---------- Part 4: flashcards ---------- */
 const Q=[
+ ['What is your general objective?','Analyze, design, and develop an AI-Powered Code Tracing and Repository Intelligence system for GitHub users in UCLM.'],
+ ['What gap does BackTrack fill?','No single tool combines repository intelligence, dependency tracing and git history. Copilot writes code, GitLens shows history, but each gives one isolated view.'],
+ ['What is your research design?','Descriptive-developmental, quantitative. Survey on a 5-point Likert scale; weighted mean for analysis.'],
+ ['How many respondents, and why were some removed?','425 collected, 83 removed (19.53%), 342 valid. Main reason: failed sincerity/trap items (42), then duplicates (16).'],
+ ['What were your grand means?','Current process 4.23, mechanisms 4.38, key features 4.41. All Strongly Agree (4.20–5.00).'],
+ ['Name three limitations.','GitHub only; tracing is text-matched so rebases or squashes can hide history; the AI can be wrong, so we validate its output.'],
+ ['Who benefits from the study?','UCLM students, GitHub users, IT/CS faculty, UCLM itself, software professionals, researchers and future researchers.'],
+ ['Why Agile?','Many connected modules and changing requirements. Sprints, stand-ups and retrospectives let the team adjust quickly.'],
  ['What happens first when someone clicks Analyze?','repo.routes.js:39 checks the URL, maintenance mode, the daily quota and repo size. Then analyzeRepository() runs (analysis.service.js:22).'],
  ['What is an AST and why use it?','A tree version of the code. It tells us exactly what is an import, export or function. Text search gets fooled by comments and strings. Babel for JS/TS, Tree-sitter for other languages.'],
  ['How do you know what breaks if a file changes?','The reverse import graph (code.parser.js:358). It flips every “A imports B” into “B is used by A”.'],
