@@ -174,6 +174,16 @@ pre{margin:0;background:var(--code);border-radius:10px;padding:14px 16px;overflo
 .warn li{font-size:.95rem}
 .warn .fix{display:block;color:var(--muted);font-size:.88rem;margin-top:2px}
 
+.spk{display:flex;flex-direction:column;gap:4px}
+.spk .ch{font-family:var(--f-display);font-weight:800;text-transform:uppercase;letter-spacing:.1em;font-size:.78rem;color:var(--muted);margin-top:12px}
+.spk .r{display:grid;grid-template-columns:72px 110px 1fr;gap:10px;align-items:center;font-size:.92rem;padding:5px 8px;border-radius:8px;border-left:5px solid var(--c)}
+.spk .r .sl{font-family:var(--f-mono);font-size:.82rem;font-variant-numeric:tabular-nums}
+.spk .r .nm{font-weight:700;color:var(--c)}
+.spk .r.dim{opacity:.22}
+.who-btn{border:2px solid var(--c);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 12px;font-family:var(--f-display);font-weight:800;font-size:.88rem}
+.who-btn[aria-pressed="true"]{background:var(--c);color:#fff}
+@media (max-width:560px){.spk .r{grid-template-columns:60px 1fr}.spk .r .tp{grid-column:1/-1}}
+
 /* flashcards */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .fc{border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:14px;padding:16px;min-height:150px;text-align:left;display:flex;flex-direction:column;gap:8px}
@@ -328,6 +338,13 @@ footer{font-size:.85rem}
     </article>
   </div>
 
+  <article class="note wide" id="speakers">
+    <h3>Who presents which slides (126 slides)</h3>
+    <p class="muted">All four speak in Chapter I and again early in Chapter II. Where possible, each person presents the modules they built (Table 22). Tap a name to highlight only their slides.</p>
+    <div class="row" id="who"></div>
+    <div class="spk" id="spk"></div>
+  </article>
+
   <aside class="warn" aria-label="Slides that disagree with the code">
     <h3>Careful: where the slides and the code disagree</h3>
     <p>A panelist who opens the code could catch these. Fix the slide, or have the answer ready.</p>
@@ -399,6 +416,63 @@ footer{font-size:.85rem}
 const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const C = {get:'var(--l-get)',read:'var(--l-read)',hist:'var(--l-hist)',ai:'var(--l-ai)'};
 const GN = {get:'Get the code',read:'Understand the code',hist:'History & extras',ai:'Save & AI'};
+
+/* ---------- Speaker division ---------- */
+const P={Paquibot:'var(--l-ai)',Cumahig:'var(--l-get)',Geromo:'var(--l-hist)',Cabansag:'var(--l-read)'};
+const SP=[
+ ['Chapter I · everyone speaks'],
+ [1,5,'Paquibot','Title, proponents, Ch I opener, Rationale (repo intelligence, PH context)'],
+ [6,8,'Cumahig','Rationale (existing tools, the gap, expected impact)'],
+ [9,10,'Geromo','Objectives of the study'],
+ [11,13,'Cabansag','Scope and limitations'],
+ [14,15,'Geromo','Significance of the study'],
+ [16,18,'Cabansag','Definition of terms (Acceptability → Knowledge Loss)'],
+ [19,21,'Cumahig','Definition of terms (Line-Level Tracing → Web-Based IDE)'],
+ ['Chapter II'],
+ [22,26,'Cumahig','Ch II opener, Related literature (Code Tracing → Version Control)'],
+ [27,30,'Paquibot','Related literature (GitHub API → Integrated Code Editor)'],
+ [31,34,'Cabansag','Conceptual framework, Related studies (CodeTracker, RepoGraph, SemRepo)'],
+ [35,37,'Geromo','Related studies (iTANONG, CodeDive), Comparative matrix'],
+ ['Chapter III'],
+ [38,43,'Geromo','Ch III opener, Research design, Flow, Environment, Respondents, Instrument'],
+ [44,47,'Cumahig','Gathering of data, Statistical treatment, Ethical considerations'],
+ [48,56,'Paquibot','Agile, Business model canvas, Workflows, Validation board, Roadmap, FDD, Gantt'],
+ [57,57,'Cumahig','AI system architecture'],
+ [58,58,'Cabansag','Use case diagram'],
+ [59,63,'Geromo','Use cases · user side'],
+ [64,68,'Cabansag','Use cases · admin side'],
+ [69,73,'Geromo','Storyboard: landing → IDE'],
+ [74,76,'Paquibot','Storyboard: AI chat, code origin, diagram, AST, dependencies'],
+ [77,79,'Cumahig','Storyboard: reports, upgrade, QR pay, profile, notifications'],
+ [80,84,'Cabansag','Storyboard: admin side'],
+ [85,89,'Cumahig','Database design, Data dictionary, Network design / model / topology'],
+ [90,93,'Cabansag','Tech stack, Program specification, List of modules'],
+ [94,95,'Geromo','Testing phase, Alpha and acceptance testing'],
+ [96,96,'Cumahig','Implementation / deployment'],
+ [97,101,'Geromo','User guide: landing → IDE'],
+ [102,107,'Paquibot','User guide: push, AI chat, code origin, timeline, diagram, AST, reports'],
+ [108,110,'Cabansag','User guide: account menu, profile, Pro, QR, proof, admin login'],
+ ['Chapter IV'],
+ [111,115,'Cumahig','Ch IV opener, Data cleaning, Profile of respondents'],
+ [116,117,'Cabansag','Current process (Table 29)'],
+ [118,119,'Geromo','Mechanisms (Table 30)'],
+ [120,121,'Paquibot','Key features (Table 31)'],
+ [122,122,'Cumahig','Findings'],
+ [123,123,'Paquibot','Conclusion'],
+ [124,124,'Geromo','Recommendations'],
+ [125,125,'Cabansag','Translational research'],
+ [126,126,'Paquibot','Thank you']
+];
+let who=null;
+function drawSpk(){
+  const tot={}; SP.forEach(r=>{if(r.length>1)tot[r[2]]=(tot[r[2]]||0)+r[1]-r[0]+1;});
+  const wb=document.getElementById('who');
+  wb.innerHTML=Object.keys(P).map(n=>`<button class="who-btn" style="--c:${P[n]}" aria-pressed="${who===n}">${n} · ${tot[n]} slides</button>`).join('');
+  wb.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{const n=Object.keys(P)[i];who=who===n?null:n;drawSpk();});
+  document.getElementById('spk').innerHTML=SP.map(r=>r.length===1?`<div class="ch">${r[0]}</div>`:
+    `<div class="r ${who&&who!==r[2]?'dim':''}" style="--c:${P[r[2]]}"><span class="sl">${r[0]===r[1]?r[0]:r[0]+'–'+r[1]}</span><span class="nm">${r[2]}</span><span class="tp">${r[3]}</span></div>`).join('');
+}
+drawSpk();
 
 /* ---------- Part 1: stations ---------- */
 const S = [
