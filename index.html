@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BackTrack Line Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&family=Overpass:wght@600;800;900&display=swap">
+<style>
+/* Layout: a transit map. The pipeline is a metro line with stations you tap; algorithms are "interchanges" with hands-on demos; flashcards at the end. */
+:root{
+  --paper:#f2f5f8; --card:#ffffff; --ink:#15202c; --muted:#56657a; --rule:#d3dbe4; --code:#eef2f6;
+  --l-get:#2361c4; --l-read:#d9711a; --l-hist:#11876f; --l-ai:#b3318b;
+  --good:#11876f; --bad:#c53030;
+  --f-display:"Overpass","Arial Narrow",system-ui,sans-serif;
+  --f-body:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --paper:#0e1620; --card:#16212d; --ink:#e5ecf3; --muted:#97a6b7; --rule:#2a3746; --code:#1c2a38;
+  --l-get:#5c94f2; --l-read:#f2994a; --l-hist:#36b99c; --l-ai:#e365bd; --good:#36b99c; --bad:#f07070;
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#0e1620; --card:#16212d; --ink:#e5ecf3; --muted:#97a6b7; --rule:#2a3746; --code:#1c2a38;
+  --l-get:#5c94f2; --l-read:#f2994a; --l-hist:#36b99c; --l-ai:#e365bd; --good:#36b99c; --bad:#f07070;
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 64px}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.08}
+h1{font-size:clamp(2.2rem,6vw,3.8rem);font-weight:900;letter-spacing:-.02em}
+h2{font-size:clamp(1.6rem,3.6vw,2.2rem);font-weight:800}
+h3{font-size:1.25rem;font-weight:800}
+p{margin:0;max-width:62ch}
+.eyebrow{font-family:var(--f-display);font-weight:800;text-transform:uppercase;letter-spacing:.12em;font-size:.78rem;color:var(--muted)}
+.muted{color:var(--muted)}
+code,.mono{font-family:var(--f-mono);font-size:.86em}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--l-get);outline-offset:2px}
+
+/* hero */
+.hero{display:flex;flex-direction:column;gap:14px}
+.hero .lede{font-size:1.15rem}
+.jump{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.jump a{font-family:var(--f-display);font-weight:700;font-size:.92rem;text-decoration:none;color:var(--ink);border:2px solid var(--ink);border-radius:999px;padding:5px 14px}
+.jump a:hover{background:var(--ink);color:var(--paper)}
+
+/* map */
+.section{display:flex;flex-direction:column;gap:18px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.9rem}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{display:inline-block;width:26px;height:6px;border-radius:3px}
+.mapbox{overflow-x:auto;background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:10px 6px}
+.mapbox svg{display:block;width:100%;min-width:760px;height:auto;color:var(--ink)}
+.st{cursor:pointer}
+.st circle.dot{fill:var(--card);stroke-width:5}
+.st text.num{font-family:var(--f-display);font-weight:900;font-size:14px;fill:var(--ink)}
+.st text.lbl{font-family:var(--f-display);font-weight:700;font-size:14px;fill:var(--ink)}
+.st:hover circle.dot,.st:focus circle.dot{stroke-width:8}
+.st.on circle.dot{fill:currentColor}
+.st.on text.num{fill:var(--card)}
+.st:focus{outline:none}
+.st:focus-visible circle.ring{stroke:var(--ink);stroke-width:2;stroke-dasharray:3 3}
+.hint{font-size:.92rem}
+
+.panel{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:22px;display:grid;grid-template-columns:1fr 1.15fr;gap:22px}
+.panel .left{display:flex;flex-direction:column;gap:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-family:var(--f-display);font-weight:800;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:#fff;border-radius:6px;padding:3px 9px;width:max-content}
+.where{font-family:var(--f-mono);font-size:.85rem;background:var(--code);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.say{border-left:4px solid var(--ink);padding:4px 0 4px 12px;font-weight:700}
+.say small{display:block;font-weight:400;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-size:.72rem;font-family:var(--f-display)}
+pre{margin:0;background:var(--code);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:var(--f-mono);font-size:.8rem;line-height:1.6;color:var(--ink)}
+.nav{display:flex;gap:10px;align-items:center}
+.btn{border:2px solid var(--ink);background:transparent;color:var(--ink);border-radius:10px;padding:7px 14px;font-family:var(--f-display);font-weight:800}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn.solid{background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.35;cursor:default;background:transparent;color:var(--ink)}
+@media (max-width:760px){.panel{grid-template-columns:1fr;padding:16px}}
+
+/* algorithms */
+.algo{display:grid;grid-template-columns:240px 1fr;gap:18px;align-items:start}
+.tabs{display:flex;flex-direction:column;gap:6px}
+.tab{text-align:left;border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.tab b{font-family:var(--f-display);font-weight:800;font-size:1rem}
+.tab span{font-size:.82rem;color:var(--muted)}
+.tab[aria-selected="true"]{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--ink)}
+.stage{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.plain{font-size:1.1rem}
+.demo{border:2px dashed var(--rule);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.demo .tag{font-size:.75rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-family:var(--f-display);font-weight:800}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media (max-width:760px){.algo{grid-template-columns:1fr}.tabs{flex-direction:row;flex-wrap:wrap}.tab{flex:1 1 140px}.tab span{display:none}}
+
+.graph svg{width:100%;max-width:520px;height:auto;color:var(--ink)}
+.bars{display:flex;flex-direction:column;gap:6px}
+.bar{display:grid;grid-template-columns:150px 1fr 30px;gap:10px;align-items:center;font-size:.85rem}
+.bar .track{height:16px;background:var(--code);border-radius:4px;overflow:hidden}
+.bar .fill{height:100%;background:var(--l-hist);width:0;transition:width .35s}
+.bar .n{font-variant-numeric:tabular-nums;font-family:var(--f-mono)}
+.log{font-family:var(--f-mono);font-size:.8rem;display:flex;flex-direction:column;gap:3px}
+.log div{padding:3px 8px;border-radius:5px}
+.log .cur{background:var(--code);font-weight:600}
+.log .done{color:var(--muted)}
+
+.commits{display:flex;flex-direction:column;gap:8px}
+.commit{display:grid;grid-template-columns:80px 1fr auto;gap:10px;align-items:center;border:1px solid var(--rule);border-radius:10px;padding:8px 12px;font-size:.9rem}
+.commit .sha{font-family:var(--f-mono);font-size:.8rem;color:var(--muted)}
+.commit.hit{border-color:var(--l-hist)}
+.commit.origin{border-width:3px;border-color:var(--l-hist)}
+.badge{font-family:var(--f-display);font-weight:800;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:5px;background:var(--code)}
+.badge.g{background:var(--l-hist);color:#fff}
+
+.lines{display:grid;grid-template-columns:repeat(26,1fr);gap:2px}
+.lines i{height:10px;border-radius:2px;background:var(--code)}
+.chunks{display:flex;flex-direction:column;gap:6px;font-size:.85rem}
+.chunk{display:flex;gap:10px;align-items:center}
+.chunk .sw{width:14px;height:14px;border-radius:3px;flex:none}
+
+.steps{display:flex;flex-direction:column;gap:8px}
+.step{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start;opacity:.35;transition:opacity .25s}
+.step.on{opacity:1}
+.step .k{width:30px;height:30px;border-radius:50%;border:3px solid var(--l-ai);display:grid;place-items:center;font-family:var(--f-display);font-weight:900;font-size:.85rem}
+.step.on .k{background:var(--l-ai);color:#fff}
+.vec{font-family:var(--f-mono);font-size:.78rem;color:var(--muted);overflow-wrap:anywhere}
+.match{display:grid;grid-template-columns:1fr 60px;gap:8px;font-family:var(--f-mono);font-size:.8rem}
+
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.grp{border:1px solid var(--rule);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-family:var(--f-mono);font-size:.8rem}
+.grp b{font-family:var(--f-display);font-size:.95rem}
+.fake{color:var(--bad);text-decoration:line-through}
+.grp.dropped{border-color:var(--bad);opacity:.5}
+.ok{color:var(--good)}
+
+.counter{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
+.meter{font-family:var(--f-display);font-weight:900;font-size:2.6rem;font-variant-numeric:tabular-nums}
+.meter small{font-size:1rem;color:var(--muted)}
+.reqs{display:flex;flex-direction:column;gap:6px;font-size:.92rem}
+.switch{display:inline-flex;align-items:center;gap:8px;font-size:.92rem}
+
+/* live edit */
+.live{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.screen{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:8px;justify-content:center}
+.screen .ph{font-family:var(--f-display);font-weight:800;font-size:1.6rem;transition:color .2s}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.sw-btn{border:2px solid var(--rule);background:var(--card);color:var(--ink);border-radius:8px;padding:5px 10px;font-family:var(--f-mono);font-size:.78rem}
+.sw-btn[aria-pressed="true"]{border-color:var(--ink)}
+@media (max-width:760px){.live{grid-template-columns:1fr}}
+
+/* flashcards */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.fc{border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:14px;padding:16px;min-height:150px;text-align:left;display:flex;flex-direction:column;gap:8px}
+.fc .q{font-family:var(--f-display);font-weight:800;font-size:1.05rem;line-height:1.25}
+.fc .a{display:none;font-size:.93rem}
+.fc .flip{margin-top:auto;font-size:.75rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-family:var(--f-display);font-weight:800}
+.fc[aria-expanded="true"]{border-color:var(--ink)}
+.fc[aria-expanded="true"] .a{display:block}
+.fc[aria-expanded="true"] .flip{display:none}
+.score{font-family:var(--f-display);font-weight:800}
+footer{font-size:.85rem}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">BackTrack · oral defense prep</div>
+  <h1>Ride the BackTrack line</h1>
+  <p class="lede">You paste a GitHub link. The backend downloads the repo, reads it like a compiler, digs through git history, and saves everything to Supabase. Then the React website shows it.</p>
+  <p class="muted">Tap things. Very little reading.</p>
+  <nav class="jump" aria-label="Sections">
+    <a href="#map">1 · The pipeline</a>
+    <a href="#algos">2 · Algorithms</a>
+    <a href="#live">3 · Change it live</a>
+    <a href="#quiz">4 · Flashcards</a>
+  </nav>
+</header>
+
+<section class="section" id="map">
+  <div class="eyebrow">Part 1</div>
+  <h2>What happens when you click Analyze</h2>
+  <div class="legend" aria-label="Line colors">
+    <span><i style="background:var(--l-get)"></i>Get the code</span>
+    <span><i style="background:var(--l-read)"></i>Understand the code</span>
+    <span><i style="background:var(--l-hist)"></i>History & extras</span>
+    <span><i style="background:var(--l-ai)"></i>Save & AI</span>
+  </div>
+  <div class="mapbox"><svg id="metro" viewBox="0 0 980 270" role="img" aria-label="The analysis pipeline as a metro line with 11 stations, from the Analyze request to the AI index"></svg></div>
+  <p class="hint muted">Tap a station, or use Next. Phone: scroll the map sideways.</p>
+  <article class="panel" id="panel" aria-live="polite"></article>
+</section>
+
+<section class="section" id="algos">
+  <div class="eyebrow">Part 2</div>
+  <h2>The algorithms, as toys</h2>
+  <div class="algo">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="stage" id="stage" role="tabpanel"></div>
+  </div>
+</section>
+
+<section class="section" id="live">
+  <div class="eyebrow">Part 3</div>
+  <h2>“Change the font color.” Where?</h2>
+  <p>The panel may ask you to make a small edit live. Colors are Tailwind classes inside <code>className="…"</code> in a page's <code>.jsx</code> file. Save, and Vite reloads the page.</p>
+  <div class="live">
+    <div class="stage">
+      <div class="where"><span>frontend/src/pages/Overview.jsx:281</span></div>
+      <pre id="livecode"></pre>
+      <div class="swatches" id="swatches"></div>
+    </div>
+    <div class="screen">
+      <span class="eyebrow">Preview of the Overview title</span>
+      <span class="ph" id="ph">jellyayce/backtrack</span>
+      <span class="muted">Tip: to find any text on screen, press Ctrl+Shift+F in VS Code and search for it.</span>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="quiz">
+  <div class="eyebrow">Part 4</div>
+  <h2>Panel questions</h2>
+  <p>Answer out loud first, then tap to check. <span class="score" id="score">0 / 0 checked</span></p>
+  <div class="cards" id="cards"></div>
+</section>
+
+<footer class="muted">Line numbers are from the <code>Aaron</code> branch, 28 Nov 2026. If a file changes, the numbers shift.</footer>
+</div>
+
+<script>
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const C = {get:'var(--l-get)',read:'var(--l-read)',hist:'var(--l-hist)',ai:'var(--l-ai)'};
+const GN = {get:'Get the code',read:'Understand the code',hist:'History & extras',ai:'Save & AI'};
+
+/* ---------- Part 1: stations ---------- */
+const S = [
+ {n:'Analyze request',g:'get',where:['backend/src/routes/repo.routes.js:39'],
+  what:'The website sends the repo link. The server checks it first: valid GitHub link? maintenance mode? daily quota used up? repo too big?',
+  code:String.raw`router.post('/analyze', async (req, res) => {
+  const { repoUrl, shallow = false, branch } = req.body;
+  if (!repoUrl) return res.status(400).json({ error: 'repoUrl is required' });
+
+  const quota = await checkUserDailyAnalysisQuotaAsync(req.user?.id, supabase);
+  if (!quota.allowed) return res.status(429).json({ ... });
+
+  const result = await analyzeRepository(repoUrl, { shallow, branch });`,
+  say:'The route is the front door. It rejects bad requests early, before we waste time cloning.'},
+ {n:'Clone',g:'get',where:['backend/src/services/clone.service.js:23','called at analysis.service.js:29'],
+  what:'Downloads the repo with git into a folder on the server. The copy is kept, so later traces don’t download again.',
+  code:String.raw`const { repoDir, fromCache } = await cloneOrPullRepo(repoUrl, { shallow, branch });`,
+  say:'We clone once and reuse the folder. That makes Code Origin and file history fast.'},
+ {n:'Read files',g:'get',where:['backend/src/services/files.service.js:88  readAllFiles','files.service.js:109  detectLanguages'],
+  what:'Reads every source file. Skips junk like node_modules and dist. Counts languages by file extension.',
+  code:String.raw`const [fileMap, allFilePaths] = await Promise.all([
+  readAllFiles(repoDir),
+  getRepoFilePaths(repoDir),
+]);
+const languageDistribution = detectLanguages(allFilePaths);`,
+  say:'Promise.all runs both reads at the same time instead of one after another.'},
+ {n:'Parse (AST)',g:'read',where:['backend/src/parsers/code.parser.js:24  parseCodeFile','JS/TS: line 54 · Python: 158 · Java: 226 · others: Tree-sitter 282'],
+  what:'Turns each file into a tree (AST) and picks out the imports, exports and functions. Babel for JS/TS, Tree-sitter for Go, Rust, C, C++ and more.',
+  code:String.raw`for (const node of ast.program.body) {
+  if (node.type === 'ImportDeclaration') {
+    imports.push({ source: node.source.value, line: node.loc?.start.line });
+  }
+  if (node.type === 'FunctionDeclaration' && node.id) {
+    functions.push({ name: node.id.name, line: node.loc?.start.line });
+  }
+}`,
+  say:'An AST knows an import is an import. Text search gets fooled by comments and strings.'},
+ {n:'Build graphs',g:'read',where:['backend/src/parsers/code.parser.js:311  buildImportGraph','code.parser.js:358  buildReverseImportGraph','code.parser.js:386  buildFunctionUsageMap'],
+  what:'Connects the files: who imports whom, who would break if a file changes, and which function is used by which file.',
+  code:String.raw`const importGraph = buildImportGraph(parsedFiles);
+const reverseImportGraph = buildReverseImportGraph(importGraph);
+const functionUsageMap = buildFunctionUsageMap(parsedFiles);`,
+  say:'It is a directed graph stored as an adjacency list: file → list of files.'},
+ {n:'Dependencies',g:'read',where:['backend/src/parsers/dependency.parser.js:19  parseDependencies'],
+  what:'Finds package.json, requirements.txt, go.mod, Cargo.toml and pom.xml at any folder depth and lists the libraries.',
+  code:String.raw`const localDependencies = parseDependencies(fileMap);`,
+  say:'It scans files we already loaded, so it finds manifests in subfolders like backend/ and frontend/.'},
+ {n:'Git history',g:'hist',where:['backend/src/services/history.service.js','commits :8 · branches :43 · hotspots :166 · timeline :192'],
+  what:'Runs git log on the clone: commits, which files change most (hotspots), commits per person per month, branches.',
+  code:String.raw`const [commitHistoryResult, fileChangeFrequency, contributionTimeline, branches] =
+  await Promise.all([
+    getLocalCommitHistory(repoDir, { maxCount: shallow ? 50 : 500 }),
+    getFileChangeFrequency(repoDir),
+    getContributionTimeline(repoDir),
+    getBranches(repoDir),
+  ]);`,
+  say:'This reads the local clone, so it works even without a GitHub token.'},
+ {n:'GitHub API',g:'hist',where:['backend/src/services/github.service.js','called at analysis.service.js:78'],
+  what:'Asks GitHub for extras: stars, contributors, pull requests, dependency graph. Each call is optional.',
+  code:String.raw`const [repoMeta, repoLanguages, contributors, pullRequests, dependencyGraph] =
+  await Promise.allSettled([
+    getRepoMetadata(repoUrl),
+    getRepoLanguages(repoUrl),
+    getContributors(repoUrl),
+    getPullRequests(repoUrl),
+    getDependencyGraph(repoUrl),
+  ]);`,
+  say:'allSettled means one failed GitHub call does not break the whole analysis.'},
+ {n:'Error scan',g:'hist',where:['backend/src/services/analysis.service.js:148  detectCodebaseErrors'],
+  what:'Flags files that failed to parse, imports pointing to files that don’t exist, and TODO / FIXME / BUG / HACK comments.',
+  code:String.raw`const todoMatch = line.match(/\b(TODO|FIXME|BUG|HACK)\b:?\s*(.*)/i);
+if (todoMatch) {
+  errors.push({ type: 'code_marker', file: filePath, line: i + 1, severity: 'low' });
+}`,
+  say:'Three checks: parse errors are high, broken imports medium, TODO markers low.'},
+ {n:'Save',g:'ai',where:['backend/src/services/persistence.service.js:45  saveAnalysisToSupabase','insertRows helper: line 18 (500 rows per batch)','called at repo.routes.js:103'],
+  what:'Writes the result into many Supabase tables: files, functions, imports, commits, contributors, dependencies.',
+  code:String.raw`saved = await saveAnalysisToSupabase(result, {
+  userId: req.user.id, repoUrl, repoName,
+});`,
+  say:'Big lists are inserted 500 rows at a time so the database does not reject a huge request.'},
+ {n:'AI index',g:'ai',where:['backend/src/routes/repo.routes.js:122  (starts it)','backend/src/services/indexing.service.js:77  indexAnalysis'],
+  what:'In the background, cuts the code into chunks, turns each into numbers (embeddings), and stores them so the AI chat can search them.',
+  code:String.raw`if (saved?.id) {
+  import('../services/indexing.service.js')
+    .then(({ indexAnalysis }) => indexAnalysis(saved.id, result))
+    .catch((err) => console.error(err));
+}`,
+  say:'Fire-and-forget: not awaited, so the user gets the results right away while indexing continues.'}
+];
+const pos = S.map((s,i)=> i<6 ? {x:60+i*172,y:78,up:true} : {x:920-(i-6)*172,y:200,up:false});
+let cur = 0;
+function drawMap(){
+  const svg = document.getElementById('metro');
+  let h = '';
+  for(let i=0;i<S.length-1;i++){
+    const a=pos[i], b=pos[i+1], col=C[S[i+1].g];
+    if(i===5){
+      h+=`<path d="M${a.x} ${a.y} L${a.x+20} ${a.y} Q${a.x+40} ${a.y} ${a.x+40} ${a.y+20} L${a.x+40} ${b.y-20} Q${a.x+40} ${b.y} ${a.x+20} ${b.y} L${b.x} ${b.y}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round"/>`;
+    } else h+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${col}" stroke-width="9" stroke-linecap="round"/>`;
+  }
+  S.forEach((s,i)=>{
+    const p=pos[i], ly = p.up ? p.y-30 : p.y+42;
+    h+=`<g class="st" data-i="${i}" tabindex="0" role="button" aria-label="Step ${i}: ${s.n}" style="color:${C[s.g]}">
+      <circle class="ring" cx="${p.x}" cy="${p.y}" r="24" fill="none" stroke="none"/>
+      <circle class="dot" cx="${p.x}" cy="${p.y}" r="17" stroke="${C[s.g]}"/>
+      <text class="num" x="${p.x}" y="${p.y+5}" text-anchor="middle">${i}</text>
+      <text class="lbl" x="${p.x}" y="${ly}" text-anchor="middle">${s.n}</text></g>`;
+  });
+  h+=`<text x="60" y="140" font-size="12" fill="currentColor" opacity=".6" font-family="Atkinson Hyperlegible, sans-serif">analysis.service.js:22 analyzeRepository() runs steps 1–8</text>`;
+  svg.innerHTML=h;
+  svg.querySelectorAll('.st').forEach(g=>{
+    g.addEventListener('click',()=>show(+g.dataset.i));
+    g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(+g.dataset.i);}});
+  });
+}
+function show(i){
+  cur=i; const s=S[i];
+  document.querySelectorAll('.st').forEach(g=>g.classList.toggle('on',+g.dataset.i===i));
+  document.getElementById('panel').innerHTML=`
+   <div class="left">
+     <span class="chip" style="background:${C[s.g]}">Step ${i} · ${GN[s.g]}</span>
+     <h3>${s.n}</h3>
+     <p>${s.what}</p>
+     <div class="where">${s.where.map(w=>`<span>${esc(w)}</span>`).join('')}</div>
+     <p class="say"><small>Say this</small>${s.say}</p>
+     <div class="nav">
+       <button class="btn" id="prev" ${i===0?'disabled':''}>← Back</button>
+       <button class="btn solid" id="next" ${i===S.length-1?'disabled':''}>Next station →</button>
+       <span class="muted mono">${i+1}/${S.length}</span>
+     </div>
+   </div>
+   <pre>${esc(s.code)}</pre>`;
+  document.getElementById('prev').onclick=()=>show(cur-1);
+  document.getElementById('next').onclick=()=>show(cur+1);
+}
+drawMap(); show(0);
+
+/* ---------- Part 2: algorithms ---------- */
+const A = [
+ {id:'graph',t:'Import graph',s:'who uses whom',file:'backend/src/parsers/code.parser.js:311 · :337 · :358',
+  plain:'Each file lists the files it imports. Flip every arrow and you get the reverse graph: “if I change this file, who breaks?”',
+  say:'Adjacency list. resolveRelativeImport tries .js, .ts, .jsx, .tsx and /index.js until a real file matches.',demo:demoGraph},
+ {id:'hot',t:'Hotspots',s:'most-changed files',file:'backend/src/services/history.service.js:166',
+  plain:'git log lists the files touched by every commit. We count how many times each file shows up, then sort. Files that change a lot are risky.',
+  say:'It is a frequency count with a dictionary, then a sort from highest to lowest.',demo:demoHot},
+ {id:'origin',t:'Code origin',s:'who first wrote this',file:'backend/src/services/history.service.js:218',
+  plain:'git log -S finds every commit that added or removed that exact text. With --reverse the oldest comes first, so the first result is the origin.',
+  say:'If a multi-line snippet isn’t found, we search its longest line instead, because the longest line is the most unique.',demo:demoOrigin},
+ {id:'chunk',t:'Chunking',s:'cutting code for the AI',file:'backend/src/services/chunking.service.js:12 · :99',
+  plain:'Code is cut into pieces before the AI can search it. Normally one piece per function. No functions? A 60-line window that slides 50 lines each time, so 10 lines overlap.',
+  say:'The overlap keeps code that sits on a cut line from being split in half.',demo:demoChunk},
+ {id:'rag',t:'RAG chat',s:'AI answers from real code',file:'backend/src/services/ai.service.js:157 · backend/sql/001_rag_code_chunks.sql:36',
+  plain:'RAG means: search first, then answer. The question becomes 768 numbers, the database finds the 12 closest code pieces, and Gemini answers using them.',
+  say:'Closeness is cosine similarity in pgvector. If search fails, the chat still answers from the metadata.',demo:demoRag},
+ {id:'diag',t:'Diagram check',s:'never trust the AI blindly',file:'backend/src/services/diagram.service.js:86 · :130',
+  plain:'Gemini groups files into layers. We check every file path against the real repo. Made-up paths are removed. Empty groups are removed.',
+  say:'If nothing valid is left, we fall back to one group per folder, and that fallback is never cached.',demo:demoDiag},
+ {id:'quota',t:'Daily limit',s:'two clicks, one slot',file:'backend/sql/007_pro_subscription.sql:57',
+  plain:'Free users get 10 chats a day. The count goes up in one SQL statement that only adds 1 while the count is under the limit.',
+  say:'Because it is one atomic statement, two requests at the same instant cannot both get the last slot.',demo:demoQuota}
+];
+let at=0;
+function drawTabs(){
+  const t=document.getElementById('tabs');
+  t.innerHTML=A.map((a,i)=>`<button class="tab" role="tab" id="tab-${a.id}" aria-selected="${i===at}"><b>${a.t}</b><span>${a.s}</span></button>`).join('');
+  t.querySelectorAll('.tab').forEach((b,i)=>b.onclick=()=>{at=i;drawTabs();drawStage();});
+}
+function drawStage(){
+  const a=A[at], st=document.getElementById('stage');
+  st.innerHTML=`<h3>${a.t}</h3><p class="plain">${a.plain}</p>
+   <div class="demo"><span class="tag">Try it · example data</span><div id="demo"></div></div>
+   <div class="where"><span>${a.file}</span></div>
+   <p class="say"><small>Say this</small>${a.say}</p>`;
+  a.demo(document.getElementById('demo'));
+}
+
+function demoGraph(el){
+  const N={'App.jsx':[90,50],'api.js':[60,170],'auth.js':[300,170],'utils.js':[180,280]};
+  const E=[['App.jsx','api.js'],['App.jsx','auth.js'],['api.js','utils.js'],['auth.js','utils.js']];
+  let rev=false, pick='utils.js';
+  function r(){
+    const edges = E.map(([a,b])=>rev?[b,a]:[a,b]);
+    const deps = E.filter(([a,b])=>b===pick).map(([a])=>a);
+    let s=`<svg viewBox="0 0 440 330" role="img" aria-label="Four files and their import arrows"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>`;
+    edges.forEach(([a,b])=>{
+      const [x1,y1]=N[a],[x2,y2]=N[b]; const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy);
+      const hot = rev ? a===pick : b===pick;
+      s+=`<line x1="${x1+dx/L*34}" y1="${y1+dy/L*22}" x2="${x2-dx/L*40}" y2="${y2-dy/L*26}" stroke="${hot?'var(--l-read)':'currentColor'}" stroke-width="${hot?3:1.6}" marker-end="url(#ah)" style="color:${hot?'var(--l-read)':'currentColor'}"/>`;
+      const mx=(x1+x2)/2, my=(y1+y2)/2;
+      s+=`<text x="${mx+8}" y="${my}" font-size="11" fill="currentColor" opacity=".7" font-family="JetBrains Mono, monospace">${rev?'used by':'imports'}</text>`;
+    });
+    Object.entries(N).forEach(([k,[x,y]])=>{
+      const on=k===pick, d=deps.includes(k);
+      s+=`<g data-k="${k}" style="cursor:pointer"><rect x="${x-50}" y="${y-18}" width="100" height="36" rx="8" fill="${on?'var(--l-read)':'var(--card)'}" stroke="${d?'var(--l-read)':'currentColor'}" stroke-width="${d?3:1.5}"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="13" font-family="JetBrains Mono, monospace" fill="${on?'#fff':'currentColor'}">${k}</text></g>`;
+    });
+    s+='</svg>';
+    el.innerHTML=`<div class="row"><button class="btn solid" id="flip">${rev?'Show normal graph':'Flip arrows → reverse graph'}</button><span class="muted">Tap a file to pick it.</span></div>
+    <div class="graph">${s}</div>
+    <p><b>If you change ${pick}:</b> ${deps.length?deps.map(d=>`<code>${d}</code>`).join(', ')+' import it directly, so they may break.':'no file imports it. Safe to change.'}</p>`;
+    el.querySelector('#flip').onclick=()=>{rev=!rev;r();};
+    el.querySelectorAll('g[data-k]').forEach(g=>g.onclick=()=>{pick=g.dataset.k;r();});
+  }
+  r();
+}
+function demoHot(el){
+  const commits=[['fix login','auth.js','App.jsx'],['add chart','Chart.jsx','api.js'],['login again','auth.js'],['style','App.jsx','auth.js'],['api retry','api.js','auth.js']];
+  let k=0; const cnt={};
+  function r(){
+    const rows=Object.entries(cnt).sort((a,b)=>b[1]-a[1]); const max=Math.max(1,...rows.map(x=>x[1]));
+    el.innerHTML=`<div class="log">${commits.map((c,i)=>`<div class="${i<k?'done':''}${i===k-1?' cur':''}">commit "${c[0]}" → ${c.slice(1).join(', ')}</div>`).join('')}</div>
+     <div class="row"><button class="btn solid" id="nx" ${k>=commits.length?'disabled':''}>Count next commit</button><button class="btn" id="rs">Reset</button></div>
+     <div class="bars">${rows.length?rows.map(([f,n],i)=>`<div class="bar"><code>${f}</code><div class="track"><div class="fill" style="width:${n/max*100}%"></div></div><span class="n">${n}</span></div>`).join(''):'<span class="muted">No commits counted yet.</span>'}</div>`;
+    el.querySelector('#nx').onclick=()=>{commits[k].slice(1).forEach(f=>cnt[f]=(cnt[f]||0)+1);k++;r();};
+    el.querySelector('#rs').onclick=()=>{k=0;for(const f in cnt)delete cnt[f];r();};
+  }
+  r();
+}
+function demoOrigin(el){
+  const cs=[['a1f3c2e','Mar 2','Ben','Create project',false],['7d20b9a','Mar 9','Aaron','Add login check',true],['c94e110','Apr 1','Joyce','Rename variables',false],['e05aa71','May 5','Aaron','Move check into middleware',true]];
+  let ran=false;
+  function r(){
+    el.innerHTML=`<pre>git log -S"if (!token) return res.status(401)" --reverse</pre>
+     <div class="row"><button class="btn solid" id="go">${ran?'Clear':'Run the search'}</button></div>
+     <div class="commits">${cs.map((c,i)=>{const hit=ran&&c[4], org=hit&&i===1;return `<div class="commit ${hit?'hit':''} ${org?'origin':''}"><span class="sha">${c[0]}</span><span>${c[3]} <span class="muted">· ${c[2]}, ${c[1]}</span></span>${org?'<span class="badge g">Origin</span>':hit?'<span class="badge">Changed it</span>':''}</div>`}).join('')}</div>
+     ${ran?'<p>Only commits that added or removed that text match. The oldest one is where the code was born.</p>':''}`;
+    el.querySelector('#go').onclick=()=>{ran=!ran;r();};
+  }
+  r();
+}
+function demoChunk(el){
+  let mode='win';
+  const total=130;
+  function r(){
+    let groups, color;
+    if(mode==='win'){groups=[[1,60,'var(--l-get)'],[51,110,'var(--l-ai)'],[101,130,'var(--l-hist)']];}
+    else{groups=[[1,8,'var(--muted)'],[9,40,'var(--l-get)'],[41,95,'var(--l-ai)'],[96,130,'var(--l-hist)']];}
+    let cells='';
+    for(let i=1;i<=total;i++){
+      const g=groups.filter(x=>i>=x[0]&&i<=x[1]);
+      const bg = g.length>1 ? `repeating-linear-gradient(45deg,${g[0][2]} 0 3px,${g[1][2]} 3px 6px)` : g[0][2];
+      cells+=`<i style="background:${bg}" title="line ${i}"></i>`;
+    }
+    const names = mode==='win'
+      ? ['Window 1 · lines 1–60','Window 2 · lines 51–110 (overlaps 10)','Window 3 · lines 101–130']
+      : ['Module header · lines 1–8','login() · lines 9–40','saveUser() · lines 41–95','logout() · lines 96–130'];
+    el.innerHTML=`<div class="row"><button class="btn ${mode==='fn'?'solid':''}" id="fn">By function (normal)</button><button class="btn ${mode==='win'?'solid':''}" id="wn">Sliding window (fallback)</button></div>
+     <p class="muted">A 130-line file. Each square is one line.</p>
+     <div class="lines">${cells}</div>
+     <div class="chunks">${groups.map((g,i)=>`<div class="chunk"><span class="sw" style="background:${g[2]}"></span>${names[i]}</div>`).join('')}</div>
+     ${mode==='win'?'<p class="muted">Striped squares are in two windows at once.</p>':''}`;
+    el.querySelector('#fn').onclick=()=>{mode='fn';r();};
+    el.querySelector('#wn').onclick=()=>{mode='win';r();};
+  }
+  r();
+}
+function demoRag(el){
+  let k=0;
+  const st=[
+   ['User asks','<b>“Where is the login token checked?”</b>'],
+   ['Question → 768 numbers','<span class="vec">[0.031, −0.112, 0.087, 0.004, −0.056, … 763 more]</span><br><span class="muted">embedding.service.js · Gemini embedding</span>'],
+   ['Find the 12 closest chunks','<div class="match"><span>auth.middleware.js:9-40</span><span>0.82</span><span>executor/auth.js:1-35</span><span>0.74</span><span>AuthContext.jsx:12-60</span><span>0.69</span></div><span class="muted">match_code_chunks · cosine similarity</span>'],
+   ['Build the prompt','Repo facts (files, imports, hotspots) + the found code, max 30,000 characters'],
+   ['Gemini answers','“The token is checked in <code>requireAuth</code>, auth.middleware.js:9-40 …” with real file and line numbers']
+  ];
+  function r(){
+    el.innerHTML=`<div class="steps">${st.map((s,i)=>`<div class="step ${i<=k?'on':''}"><span class="k">${i+1}</span><div><b>${s[0]}</b><div>${s[1]}</div></div></div>`).join('')}</div>
+     <div class="row"><button class="btn solid" id="nx" ${k>=st.length-1?'disabled':''}>Next step</button><button class="btn" id="rs">Start over</button></div>`;
+    el.querySelector('#nx').onclick=()=>{k++;r();};
+    el.querySelector('#rs').onclick=()=>{k=0;r();};
+  }
+  r();
+}
+function demoDiag(el){
+  const real=new Set(['src/routes/repo.routes.js','src/services/ai.service.js','src/services/clone.service.js','src/pages/Overview.jsx']);
+  const ai=[{name:'API Layer',files:['src/routes/repo.routes.js','src/routes/payments.js']},{name:'Services',files:['src/services/ai.service.js','src/services/clone.service.js']},{name:'Mobile App',files:['app/ios/Main.swift']},{name:'UI',files:['src/pages/Overview.jsx']}];
+  let v=false;
+  function r(){
+    el.innerHTML=`<p>What Gemini sent back:</p>
+     <div class="groups">${ai.map(g=>{const ok=g.files.filter(f=>real.has(f));const drop=v&&ok.length===0;return `<div class="grp ${drop?'dropped':''}"><b>${g.name}${drop?' · removed':''}</b>${g.files.map(f=>`<span class="${v?(real.has(f)?'ok':'fake'):''}">${v?(real.has(f)?'✓ ':'✗ '):''}${f}</span>`).join('')}</div>`}).join('')}</div>
+     <div class="row"><button class="btn solid" id="go">${v?'Undo':'Check against the real repo'}</button></div>
+     ${v?'<p><code>payments.js</code> and <code>Main.swift</code> don’t exist in the repo, so they are removed. “Mobile App” is left empty, so the group is removed too.</p>':''}`;
+    el.querySelector('#go').onclick=()=>{v=!v;r();};
+  }
+  r();
+}
+function demoQuota(el){
+  let atomic=true, used=9, log=[];
+  function r(){
+    el.innerHTML=`<div class="counter"><span class="meter">${used}<small> / 10 chats today</small></span>
+     <label class="switch"><input type="checkbox" id="atom" ${atomic?'checked':''}> Use the atomic SQL function</label></div>
+     <div class="row"><button class="btn solid" id="go">Send 2 messages at the same instant</button><button class="btn" id="rs">Reset to 9</button></div>
+     <div class="reqs">${log.join('')}</div>`;
+    el.querySelector('#atom').onchange=e=>{atomic=e.target.checked;used=9;log=[];r();};
+    el.querySelector('#rs').onclick=()=>{used=9;log=[];r();};
+    el.querySelector('#go').onclick=()=>{
+      if(atomic){
+        log=[]; ['A','B'].forEach(x=>{ if(used<10){used++;log.push(`<span class="ok">Request ${x}: allowed (count is now ${used})</span>`);} else log.push(`<span class="fake" style="text-decoration:none">Request ${x}: 429 limit reached</span>`); });
+      } else {
+        const seen=used; log=[];
+        ['A','B'].forEach(x=>{ if(seen<10){used++;log.push(`<span>Request ${x}: read ${seen}, “under 10, OK”, count is now ${used}</span>`);} });
+        if(used>10) log.push(`<b class="fake" style="text-decoration:none">Bug: ${used}/10. Both read 9 before either wrote. That’s a race condition.</b>`);
+        else log.push('<span class="muted">Already at the limit. Reset to 9 to see the race.</span>');
+      }
+      r();
+    };
+  }
+  r();
+}
+drawTabs(); drawStage();
+
+/* ---------- Part 3: live edit ---------- */
+const sw=[['text-[var(--theme-fg)]','var(--ink)','original'],['text-red-500','#ef4444',''],['text-blue-600','#2563eb',''],['text-emerald-600','#059669','']];
+let si=0;
+function drawLive(){
+  document.getElementById('livecode').textContent=`<h1 className="text-xl sm:text-2xl font-bold
+    tracking-tight ${sw[si][0]} truncate font-display">`;
+  document.getElementById('ph').style.color=sw[si][1];
+  const box=document.getElementById('swatches');
+  box.innerHTML=sw.map((s,i)=>`<button class="sw-btn" aria-pressed="${i===si}">${s[0]}${s[2]?' ('+s[2]+')':''}</button>`).join('');
+  box.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{si=i;drawLive();});
+}
+drawLive();
+
+/* ---------- Part 4: flashcards ---------- */
+const Q=[
+ ['What happens first when someone clicks Analyze?','repo.routes.js:39 checks the URL, maintenance mode, the daily quota and repo size. Then analyzeRepository() runs (analysis.service.js:22).'],
+ ['What is an AST and why use it?','A tree version of the code. It tells us exactly what is an import, export or function. Text search gets fooled by comments and strings. Babel for JS/TS, Tree-sitter for other languages.'],
+ ['How do you know what breaks if a file changes?','The reverse import graph (code.parser.js:358). It flips every “A imports B” into “B is used by A”.'],
+ ['How does Code Origin find who wrote a line?','git log -S"<code>" --reverse. The oldest commit that added the text is the origin. Fallback: search the longest line (history.service.js:218).'],
+ ['What is a hotspot?','A file that changes in many commits. We count files from git log --name-only and sort (history.service.js:166).'],
+ ['What is RAG?','Search first, then answer. The question becomes a 768-number vector, pgvector finds the 12 closest code chunks, and Gemini answers with them.'],
+ ['Why exactly 768 dimensions?','pgvector’s index supports up to 2000 dimensions. Gemini’s default is 3072, so we pin it to 768 (embedding.service.js:4).'],
+ ['How do you stop the AI from inventing things?','Retrieved real code with file:line in the prompt, and the diagram output is checked against the real file list (diagram.service.js:86).'],
+ ['What if GitHub or Gemini is down?','GitHub calls use Promise.allSettled (optional). Chat falls back to metadata only. The diagram falls back to folder groups, which are not cached.'],
+ ['How is the daily chat limit safe against double clicks?','One atomic SQL statement adds 1 only while count < limit (007_pro_subscription.sql:57). If Gemini fails, the unit is refunded.'],
+ ['How is one user kept from seeing another user’s data?','The backend uses the service-role key, which skips row security. So every route checks user_id = the logged-in user (aggregation.service.js:23).'],
+ ['How does the IDE Run button stay safe?','The code runs in a throwaway Docker container: no network, limited memory and time, non-root (backend/src/executor/).']
+];
+const seen=new Set();
+const cards=document.getElementById('cards');
+cards.innerHTML=Q.map((q,i)=>`<button class="fc" id="fc-${i}" aria-expanded="false"><span class="q">${q[0]}</span><span class="a">${esc(q[1])}</span><span class="flip">Tap to reveal</span></button>`).join('');
+cards.querySelectorAll('.fc').forEach((b,i)=>b.onclick=()=>{
+  const o=b.getAttribute('aria-expanded')==='true'; b.setAttribute('aria-expanded',String(!o)); seen.add(i);
+  document.getElementById('score').textContent=`${seen.size} / ${Q.length} checked`;
+});
+document.getElementById('score').textContent=`0 / ${Q.length} checked`;
+</script>
+
+</html>
